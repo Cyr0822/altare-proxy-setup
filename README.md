@@ -16,10 +16,44 @@
 | [`LM-Firefly-Rules/`](./LM-Firefly-Rules/) | [LM-Firefly/Rules](https://github.com/LM-Firefly/Rules) | `master` | 18 | 2000 个 / 13.77 MB | Clash 策略组、规则集（Classical / MRS）及 Subconverter 相关资源备份 |
 | [`clash-rules/`](./clash-rules/) | [Loyalsoldier/clash-rules](https://github.com/Loyalsoldier/clash-rules) | `master` | 61 | 4 个 / 0.06 MB | `Loyalsoldier/clash-rules` 说明文档、`LICENSE` 与工作流（规则文件位于 `release` 分支） |
 | [`clash-rules-release/`](./clash-rules-release/) | [Loyalsoldier/clash-rules](https://github.com/Loyalsoldier/clash-rules) | `release` | 1 | 14 个 / 9.31 MB | Clash Premium 规则集 `.txt` 发布文件（`apple`、`direct`、`gfw`、`proxy`、`reject`、`cncidr` 等） |
+| [`merged-rules/`](./merged-rules/) | 本地脚本生成 | — | — | 11 个 YAML + 报告 | 统一去重后的 Clash Classical YAML 规则集与 [统计审计报告](./merged-rules/report.md)（不改动上游目录） |
+| [`scripts/build_merged_rules.py`](./scripts/build_merged_rules.py) | 本地脚本 | — | — | 1 个 Python 脚本 | 一键重跑合并、去重、冲突消解（`reject > direct > proxy`）与 CIDR 合并 |
 
 ---
 
-## 二、后续同步上游更新
+## 二、统一去重规则（`merged-rules/`）
+
+原始 3 个规则库格式各异且存在大量重复与冲突。`scripts/build_merged_rules.py` 在**不动上游 6 个 subtree 目录**的前提下，将它们归一化为 **Clash Classical YAML**（兼容 Clash / Mihomo / FlClash，IP 规则统一附 `no-resolve`），执行：
+
+- 精确去重（移除 **36,715** 条重复）
+- 核心跨类冲突消解，优先级 **`reject > direct > proxy`**（移除 **1,187** 条冲突）
+- 同类子域名/父后缀冗余清理（移除 **7,495** 条冗余）
+- 重叠/相邻 IPv4 与 IPv6 CIDR 合并（精简 **4,963** 条网段）
+- 剔除 Clash 不支持的 `USER-AGENT` 规则（**13** 条）
+
+合计将 **467,661** 条有效规则精简至 **417,301** 条。完整统计、冲突样本、被剔除规则与宽泛 `DOMAIN-KEYWORD` 提醒见 [merged-rules/report.md](./merged-rules/report.md)。
+
+每次同步上游 subtree 后，运行以下命令即可重新生成：
+
+```bash
+python scripts/build_merged_rules.py
+```
+
+建议在 Clash / Mihomo 中按此顺序引用 `rule-providers`（`behavior: classical`）：
+
+1. `applications.yaml`（进程直连/按需）
+2. `private.yaml`（局域网直连）
+3. `reject.yaml`（广告拦截）
+4. `microsoft.yaml` / `apple.yaml` / `google.yaml`（按需分流）
+5. `direct.yaml`（国内直连）
+6. `proxy.yaml`（海外代理）
+7. `telegramcidr.yaml`（Telegram IP 段，按需走代理）
+8. `cncidr.yaml`（国内 IP 段直连，放域名规则之后）
+9. `tld-not-cn.yaml`（非 `.cn` 顶级域，按需兜底）
+
+---
+
+## 三、后续同步上游更新
 
 > **提示**：`.git/config` 中的 `upstream-*` remote 仅保存在本地克隆中，不会随 `git push` 上传。在新机器重新克隆本仓库后，请先执行一次下方「添加上游 remote」。
 
@@ -54,6 +88,6 @@ git commit -m "chore: update clash-rules-release snapshot"
 
 ---
 
-## 三、版权与许可
+## 四、版权与许可
 
 本仓库为个人私有归档，各子目录内容版权与开源协议归各自原仓库所有，详见各子目录内的 `LICENSE` / `README.md`。
